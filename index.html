@@ -242,7 +242,7 @@ textarea.roster{min-height:160px;font-size:18px;margin-top:12px;display:none}
       <div id="stats" class="v" style="font-size:20px"></div>
     </div>
     <button class="btn danger" id="wipeBtn">🗑 清除全部資料</button>
-    <div class="hint" style="text-align:center;margin-top:18px">教學進度記錄表 v1.11</div>
+    <div class="hint" style="text-align:center;margin-top:18px">教學進度記錄表 v1.12</div>
   </section>
 </div>
 
@@ -276,6 +276,10 @@ let records = load();
 // 舊名稱轉換：自然實驗 → 自然探究
 // 三年級：理化、地球科學合併為「自然」（保留原科目名稱）
 if(records.some(r=>r.grade==="三年級"&&(r.subject==="理化"||r.subject==="地球科學"))){ records.forEach(r=>{ if(r.grade==="三年級"&&(r.subject==="理化"||r.subject==="地球科學")){ r.origSubject=r.subject; r.subject="自然"; } }); save(); }
+// 一年級自然探究：「週四A組」改名為「週三A組」
+function renameGroup(r){ let ch=false; for(const f of ["groupProgress","groupPerf"]){ const o=r[f]; if(o&&Object.prototype.hasOwnProperty.call(o,"週四A組")){ if(!o["週三A組"]) o["週三A組"]=o["週四A組"]; delete o["週四A組"]; ch=true; } }
+  if(ch){ for(const f of ["progress","performance"]) if(typeof r[f]==="string") r[f]=r[f].split("週四A組").join("週三A組"); } return ch; }
+if(records.map(renameGroup).some(Boolean)) save();
 function subjLabel(r){ return r.origSubject ? `${r.subject}（原${r.origSubject}）` : r.subject; }
 if(records.some(r=>r.grade==="一年級"&&r.subject==="自然實驗")){ records.forEach(r=>{ if(r.grade==="一年級"&&r.subject==="自然實驗") r.subject="自然探究"; }); save(); }
 /* 各班別名單：三年級共用一份；其他年級依科目各一份 */
@@ -298,7 +302,7 @@ const drafts = {};
 /* 分組設定：哪些「年級＋科目」要分組填寫 */
 function gcfg(g,s){
   if(g===G3){ const ro=rosters["三年級"]||[]; return {groups:()=> ro.length ? [...new Set(ro.map(x=>x.g))].sort() : DEFAULT_GROUPS, perf:false, stu:true}; }
-  if(g==="一年級" && s==="自然探究") return {groups:()=>["週一B組","週四A組"], perf:false, inCard:true, stu:false};
+  if(g==="一年級" && s==="自然探究") return {groups:()=>["週一B組","週三A組"], perf:false, inCard:true, stu:false};
   return null;
 }
 function groupList(cfg,...objs){
@@ -680,7 +684,8 @@ $("#restoreFile").addEventListener("change",async e=>{
     else if(Array.isArray(data.roster)&&data.roster.length){ rosters["三年級"]=data.roster; saveRosters(); renderRoster(); rmsg="，含名單"; }
     for(const r of records){ for(const x of (r.students||[])) if(!Array.isArray(x.s)) x.s=x.s?[x.s]:[];
       if(r.grade==="三年級"&&(r.subject==="理化"||r.subject==="地球科學")){ r.origSubject=r.subject; r.subject="自然"; }
-      if(r.grade==="一年級"&&r.subject==="自然實驗") r.subject="自然探究"; }
+      if(r.grade==="一年級"&&r.subject==="自然實驗") r.subject="自然探究";
+      renameGroup(r); }
     save(); renderStats(); toast(`已還原 ${n} 筆${rmsg}（重複的略過）`);
   }catch(err){ toast("檔案格式不正確"); }
   e.target.value="";
@@ -733,7 +738,7 @@ let rUnit = UNITS[0][0];
 function renderRoster(){
   $("#rUnits").innerHTML = UNITS.map(([u,l])=>`<button class="chip ${u===rUnit?'on':''}" data-u="${u}">${l}${(rosters[u]||[]).length?`（${rosters[u].length}）`:""}</button>`).join("");
   const ro=rosters[rUnit]||[], gs=groupsOf(ro), lbl=UNITS.find(u=>u[0]===rUnit)[1];
-  const note = rUnit==="一年級|自然探究" ? "<br>組別以 A 開頭（A、A1…）放進週四A組，以 B 開頭放進週一B組。" : "";
+  const note = rUnit==="一年級|自然探究" ? "<br>組別以 A 開頭（A、A1…）放進週三A組，以 B 開頭放進週一B組。" : "";
   $("#rosterInfo").innerHTML = ro.length
     ? `${esc(lbl)}：<b style="color:var(--text)">${ro.length} 人</b>${gs.some(x=>x.g)?`（${gs.map(x=>x.g?`${esc(x.g)} 組 ${x.list.length} 人`:`未分組 ${x.list.length} 人`).join("、")}）`:""}${note}<br>名單只存在這台裝置，不會上傳到網路。`
     : `${esc(lbl)}：尚未匯入。格式：組別,班級座號,姓名（沒有分組可只填 班級座號,姓名）。${note}<br>名單只存在這台裝置，不會上傳到網路。`;
